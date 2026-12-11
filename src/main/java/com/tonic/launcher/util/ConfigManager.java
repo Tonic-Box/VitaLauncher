@@ -282,7 +282,7 @@ public class ConfigManager {
      */
     public int getIntOrDefault(String propertyName, int defaultValue) {
         try {
-            if (!builder.getConfiguration().containsKey(propertyName)) return 0;
+            if (!builder.getConfiguration().containsKey(propertyName)) return defaultValue;
             return builder.getConfiguration().getInt(propertyName);
         } catch (ConfigurationException e) {
             e.printStackTrace();
@@ -323,7 +323,7 @@ public class ConfigManager {
      */
     public boolean getBooleanOrDefault(String propertyName, boolean defaultValue) {
         try {
-            if (!builder.getConfiguration().containsKey(propertyName)) return false;
+            if (!builder.getConfiguration().containsKey(propertyName)) return defaultValue;
             return builder.getConfiguration().getBoolean(propertyName);
         } catch (ConfigurationException e) {
             e.printStackTrace();

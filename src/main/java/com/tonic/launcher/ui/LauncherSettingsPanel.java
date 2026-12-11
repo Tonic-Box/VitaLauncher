@@ -9,20 +9,14 @@ import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.DefaultListModel;
-import javax.swing.DefaultListCellRenderer;
-import javax.swing.SpinnerNumberModel;
+import java.util.function.Consumer;
 
 public class LauncherSettingsPanel extends JFrame {
     private static final int WIDTH = 500;
-    private static final int HEIGHT = 695;
-
-    private static final Color BACKGROUND_COLOR = new Color(30, 35, 45);
-    private static final Color PANEL_COLOR = new Color(40, 45, 55);
-    private static final Color TEXT_COLOR = Color.WHITE;
-    private static final Color LABEL_COLOR = new Color(150, 160, 180);
-    private static final Color BUTTON_COLOR = new Color(70, 130, 200);
-    private static final Color BUTTON_HOVER_COLOR = new Color(90, 150, 220);
+    private static final int LABEL_WIDTH = 130;
+    private static final int ROW_GAP = 10;
+    private static final Color TITLE_COLOR = new Color(150, 200, 255);
+    private static final String PLACEHOLDER = "JTextField.placeholderText";
     private final LauncherConfig config = new LauncherConfig();
 
     // Checkboxes
@@ -39,20 +33,14 @@ public class LauncherSettingsPanel extends JFrame {
     private JTextField loginField;
 
     // Combo boxes
-    private JComboBox<String> loginTypeCombo;
     private JComboBox<String> versionCombo;
     private final List<String> releases;
 
     // Memory settings
-    private JCheckBox maxMemoryCheckbox;
     private JSpinner maxMemorySpinner;
 
-    // Login hint label
-    private JLabel loginHintLabel;
-
     // JVM Args
-    private DefaultListModel<String> jvmArgsListModel;
-    private JList<String> jvmArgsList;
+    private JTextArea jvmArgsArea;
 
     // Launch callback
     private LaunchCallback launchCallback;
@@ -62,77 +50,52 @@ public class LauncherSettingsPanel extends JFrame {
     public LauncherSettingsPanel(List<String> releases) {
         this.releases = releases;
         setTitle("VitaLite Launcher");
-        setSize(WIDTH, HEIGHT);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLocationRelativeTo(null);
         setResizable(false);
         setUndecorated(true);
 
         initComponents();
+        pack();
 
         // Make window rounded
-        setShape(new java.awt.geom.RoundRectangle2D.Double(0, 0, WIDTH, HEIGHT, 20, 20));
+        setShape(new java.awt.geom.RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 20, 20));
+        setLocationRelativeTo(null);
     }
 
     private void initComponents() {
-        JPanel mainPanel = new JPanel();
-        mainPanel.setLayout(new BorderLayout());
-        mainPanel.setBackground(BACKGROUND_COLOR);
+        JPanel mainPanel = new JPanel(new BorderLayout());
 
         // Title panel with drag support
         JPanel titlePanel = createTitlePanel();
         makeDraggable(titlePanel);
         mainPanel.add(titlePanel, BorderLayout.NORTH);
 
-        // Settings panel with wrapper to show border
-        JPanel settingsWrapper = new JPanel(new BorderLayout());
-        settingsWrapper.setBackground(BACKGROUND_COLOR);
-        settingsWrapper.setBorder(new EmptyBorder(0, 0, 10, 0));
-        JPanel settingsPanel = createSettingsPanel();
-        settingsWrapper.add(settingsPanel, BorderLayout.NORTH);
-        mainPanel.add(settingsWrapper, BorderLayout.CENTER);
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("General", createGeneralTab());
+        tabs.addTab("Advanced", createAdvancedTab());
+        mainPanel.add(tabs, BorderLayout.CENTER);
 
         // Launch button panel
-        JPanel buttonPanel = createButtonPanel();
-        mainPanel.add(buttonPanel, BorderLayout.SOUTH);
+        mainPanel.add(createButtonPanel(), BorderLayout.SOUTH);
 
+        mainPanel.setPreferredSize(new Dimension(WIDTH, mainPanel.getPreferredSize().height));
         setContentPane(mainPanel);
     }
 
     private JPanel createTitlePanel() {
-        JPanel panel = new JPanel();
-        panel.setBackground(BACKGROUND_COLOR);
-        panel.setBorder(new EmptyBorder(20, 20, 10, 20));
-        panel.setLayout(new BorderLayout());
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(new EmptyBorder(10, 10, 6, 10));
 
-        // Close button
         JButton closeButton = createCloseButton();
-        JPanel closePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        closePanel.setBackground(BACKGROUND_COLOR);
-        closePanel.add(closeButton);
 
-        // Title content
-        JPanel titleContent = new JPanel();
-        titleContent.setBackground(BACKGROUND_COLOR);
-        titleContent.setLayout(new BoxLayout(titleContent, BoxLayout.Y_AXIS));
+        JLabel titleLabel = new JLabel("VitaLite", SwingConstants.CENTER);
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 30f));
+        titleLabel.setForeground(TITLE_COLOR);
+        titleLabel.setPreferredSize(new Dimension(titleLabel.getPreferredSize().width, closeButton.getPreferredSize().height));
 
-        JLabel titleLabel = new JLabel("VitaLite");
-        titleLabel.setFont(new Font("Arial", Font.BOLD, 32));
-        titleLabel.setForeground(new Color(150, 200, 255));
-
-        JLabel subtitleLabel = new JLabel("Launch Settings");
-        subtitleLabel.setFont(new Font("Arial", Font.PLAIN, 14));
-        subtitleLabel.setForeground(LABEL_COLOR);
-
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        subtitleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        titleContent.add(titleLabel);
-        titleContent.add(Box.createVerticalStrut(5));
-        titleContent.add(subtitleLabel);
-
-        panel.add(closePanel, BorderLayout.NORTH);
-        panel.add(titleContent, BorderLayout.CENTER);
+        panel.add(Box.createRigidArea(closeButton.getPreferredSize()), BorderLayout.WEST);
+        panel.add(titleLabel, BorderLayout.CENTER);
+        panel.add(closeButton, BorderLayout.EAST);
 
         return panel;
     }
@@ -209,380 +172,126 @@ public class LauncherSettingsPanel extends JFrame {
         });
     }
 
-    private JPanel createSettingsPanel() {
-        JPanel panel = new JPanel();
-        panel.setBackground(PANEL_COLOR);
-        panel.setBorder(new EmptyBorder(20, 30, 20, 30));
-        panel.setLayout(new BorderLayout(20, 0));
+    private JPanel createGeneralTab() {
+        JPanel panel = createTab();
 
-        // Boolean options in two columns
-        JPanel booleanOptionsPanel = new JPanel(new GridLayout(2, 2, 15, 10));
-        booleanOptionsPanel.setBackground(PANEL_COLOR);
+        versionCombo = new JComboBox<>(releases.toArray(new String[0]));
+        versionCombo.setToolTipText("VitaLite release to launch, newest first");
+        panel.add(row(new JLabel("Version"), versionCombo));
 
-        noPluginsCheckbox = createStyledCheckbox("Disable Plugins", "Disables loading of core plugins");
-        minCheckbox = createStyledCheckbox("Minimal Memory", "Runs JVM with minimal allocated memory");
-        noMusicCheckbox = createStyledCheckbox("Disable Music", "Prevent the loading of music tracks");
-        mouseHookCheckbox = createStyledCheckbox("Disable RL DLL", "Disable RuneLites mouse hook DLL from loading or being called.");
+        loginField = new JTextField(config.getLoginString());
+        loginField.putClientProperty(PLACEHOLDER, "sessionID:characterID:displayName");
+        loginField.setToolTipText("Jagex account: sessionID:characterID:displayName (or path to RL credentials file)");
+        loginField.getDocument().addDocumentListener((SimpleDocumentListener) e -> config.setLoginString(loginField.getText()));
+        panel.add(row(new JLabel("Login"), loginField));
 
-        //load default states
-        noPluginsCheckbox.setSelected(config.isNoPlugins());
-        minCheckbox.setSelected(config.isMin());
-        noMusicCheckbox.setSelected(config.isNoMusic());
-        mouseHookCheckbox.setSelected(config.isMouseHook());
+        noPluginsCheckbox = checkbox("Disable Plugins", "Disables loading of core plugins", config.isNoPlugins(), config::setNoPlugins);
+        minCheckbox = checkbox("Minimal Memory", "Runs JVM with minimal allocated memory", config.isMin(), config::setMin);
+        noMusicCheckbox = checkbox("Disable Music", "Prevent the loading of music tracks", config.isNoMusic(), config::setNoMusic);
+        mouseHookCheckbox = checkbox("Disable RL DLL", "Disable RuneLites mouse hook DLL from loading or being called.", config.isMouseHook(), config::setMouseHook);
 
-        //listeners
-        noPluginsCheckbox.addActionListener(e -> config.setNoPlugins(noPluginsCheckbox.isSelected()));
-        minCheckbox.addActionListener(e -> config.setMin(minCheckbox.isSelected()));
-        noMusicCheckbox.addActionListener(e -> config.setNoMusic(noMusicCheckbox.isSelected()));
-        mouseHookCheckbox.addActionListener(e -> config.setMouseHook(mouseHookCheckbox.isSelected()));
+        JPanel options = new JPanel(new GridLayout(2, 2, 15, ROW_GAP));
+        options.add(noPluginsCheckbox);
+        options.add(minCheckbox);
+        options.add(noMusicCheckbox);
+        options.add(mouseHookCheckbox);
 
-        booleanOptionsPanel.add(noPluginsCheckbox);
-        booleanOptionsPanel.add(minCheckbox);
-        booleanOptionsPanel.add(noMusicCheckbox);
-        booleanOptionsPanel.add(mouseHookCheckbox);
-
-        // Memory settings panel
-        JPanel memoryPanel = createMemoryPanel();
-
-        // String options with text fields
-        JPanel stringOptionsPanel = new JPanel();
-        stringOptionsPanel.setLayout(new BoxLayout(stringOptionsPanel, BoxLayout.Y_AXIS));
-        stringOptionsPanel.setBackground(PANEL_COLOR);
-
-        FieldPanelComponents rsdumpComponents = createFieldPanel("RS Dump Path:", "Path to dump the gamepack to");
-        rsdumpCheckbox = rsdumpComponents.checkbox;
-        rsdumpField = rsdumpComponents.textField;
-        rsdumpCheckbox.setSelected(config.isRsDump());
-        rsdumpField.setText(config.getRsDumpPath());
-        rsdumpCheckbox.addActionListener(e -> config.setRsDump(rsdumpCheckbox.isSelected()));
-        rsdumpField.getDocument().addDocumentListener((SimpleDocumentListener) e -> config.setRsDumpPath(rsdumpField.getText()));
-        stringOptionsPanel.add(rsdumpComponents.panel);
-        stringOptionsPanel.add(Box.createVerticalStrut(12));
-
-        FieldPanelComponents proxyComponents = createFieldPanel("Proxy Server:", "ip:port or ip:port:username:password");
-        proxyCheckbox = proxyComponents.checkbox;
-        proxyField = proxyComponents.textField;
-        proxyCheckbox.addActionListener(e -> config.setProxy(proxyCheckbox.isSelected()));
-        proxyField.getDocument().addDocumentListener((SimpleDocumentListener) e -> config.setProxyData(proxyField.getText()));
-        proxyCheckbox.setSelected(config.isProxy());
-        proxyField.setText(config.getProxyData());
-        stringOptionsPanel.add(proxyComponents.panel);
-
-        // Login section
-        stringOptionsPanel.add(Box.createVerticalStrut(12));
-        JPanel loginPanel = createLoginPanel();
-        stringOptionsPanel.add(loginPanel);
-
-        // Login hint label
-        stringOptionsPanel.add(Box.createVerticalStrut(3));
-        JPanel loginHintPanel = createLoginHintPanel();
-        stringOptionsPanel.add(loginHintPanel);
-
-        // JVM Args section
-        stringOptionsPanel.add(Box.createVerticalStrut(15));
-        JPanel jvmArgsPanel = createJvmArgsPanel();
-        stringOptionsPanel.add(jvmArgsPanel);
-
-        // Add sections to main panel with spacing
-        JPanel topSection = new JPanel();
-        topSection.setLayout(new BoxLayout(topSection, BoxLayout.Y_AXIS));
-        topSection.setBackground(PANEL_COLOR);
-        topSection.add(createVersionPanel());
-        topSection.add(Box.createVerticalStrut(15));
-        topSection.add(booleanOptionsPanel);
-        topSection.add(Box.createVerticalStrut(15));
-        topSection.add(memoryPanel);
-        topSection.add(Box.createVerticalStrut(20));
-
-        panel.add(topSection, BorderLayout.NORTH);
-        panel.add(stringOptionsPanel, BorderLayout.CENTER);
+        JLabel optionsLabel = new JLabel("Options");
+        optionsLabel.setVerticalAlignment(SwingConstants.TOP);
+        optionsLabel.setBorder(new EmptyBorder(3, 0, 0, 0));
+        panel.add(row(optionsLabel, options));
 
         return panel;
     }
 
-    private JPanel createMemoryPanel() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        panel.setBackground(PANEL_COLOR);
-        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 35));
+    private JPanel createAdvancedTab() {
+        JPanel panel = createTab();
 
-        // Checkbox
-        maxMemoryCheckbox = new JCheckBox("Max Memory:");
-        maxMemoryCheckbox.setFont(new Font("Arial", Font.PLAIN, 13));
-        maxMemoryCheckbox.setForeground(TEXT_COLOR);
-        maxMemoryCheckbox.setBackground(PANEL_COLOR);
-        maxMemoryCheckbox.setFocusPainted(false);
-        maxMemoryCheckbox.setToolTipText("Set maximum JVM memory (-Xmx)");
-        maxMemoryCheckbox.setSelected(config.isMaxMemoryEnabled());
-        maxMemoryCheckbox.addActionListener(e -> {
-            config.setMaxMemoryEnabled(maxMemoryCheckbox.isSelected());
-            maxMemorySpinner.setEnabled(maxMemoryCheckbox.isSelected());
-        });
-
-        int memoryValue = config.getMaxMemoryValue();
-        memoryValue = Math.max(768, Math.min(8192, memoryValue));
-
-        SpinnerNumberModel spinnerModel = new SpinnerNumberModel(
-                memoryValue, // initial value
-                320,  // min
-                8192, // max
-                64    // step
-        );
-        maxMemorySpinner = new JSpinner(spinnerModel);
-        maxMemorySpinner.setFont(new Font("Arial", Font.PLAIN, 12));
-        maxMemorySpinner.setPreferredSize(new Dimension(80, 25));
+        int memoryValue = Math.max(320, Math.min(8192, config.getMaxMemoryValue()));
+        maxMemorySpinner = new JSpinner(new SpinnerNumberModel(memoryValue, 320, 8192, 64));
+        maxMemorySpinner.setPreferredSize(new Dimension(90, maxMemorySpinner.getPreferredSize().height));
         maxMemorySpinner.setEnabled(config.isMaxMemoryEnabled());
         maxMemorySpinner.addChangeListener(e -> config.setMaxMemoryValue((Integer) maxMemorySpinner.getValue()));
 
-        // Style spinner
-        JComponent editor = maxMemorySpinner.getEditor();
-        if (editor instanceof JSpinner.DefaultEditor) {
-            JSpinner.DefaultEditor spinnerEditor = (JSpinner.DefaultEditor) editor;
-            spinnerEditor.getTextField().setBackground(new Color(50, 55, 65));
-            spinnerEditor.getTextField().setForeground(TEXT_COLOR);
-            spinnerEditor.getTextField().setCaretColor(TEXT_COLOR);
-        }
-
-        // MB label
-        JLabel mbLabel = new JLabel(" MB");
-        mbLabel.setFont(new Font("Arial", Font.PLAIN, 12));
-        mbLabel.setForeground(LABEL_COLOR);
-
-        panel.add(maxMemoryCheckbox);
-        panel.add(Box.createHorizontalStrut(10));
-        panel.add(maxMemorySpinner);
-        panel.add(mbLabel);
-
-        return panel;
-    }
-
-    private JPanel createVersionPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 0));
-        panel.setBackground(PANEL_COLOR);
-        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-
-        JLabel label = new JLabel("Version:");
-        label.setFont(new Font("Arial", Font.PLAIN, 13));
-        label.setForeground(TEXT_COLOR);
-        label.setPreferredSize(new Dimension(120, 25));
-
-        versionCombo = new JComboBox<>(releases.toArray(new String[0]));
-        styleCombo(versionCombo);
-        versionCombo.setToolTipText("VitaLite release to launch, newest first");
-
-        panel.add(label, BorderLayout.WEST);
-        panel.add(versionCombo, BorderLayout.CENTER);
-
-        return panel;
-    }
-
-    private void styleCombo(JComboBox<String> combo) {
-        combo.setFont(new Font("Arial", Font.PLAIN, 12));
-        combo.setBackground(new Color(50, 55, 65));
-        combo.setForeground(TEXT_COLOR);
-        combo.setFocusable(false);
-        combo.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                setBackground(isSelected ? new Color(70, 130, 200) : new Color(50, 55, 65));
-                setForeground(TEXT_COLOR);
-                setBorder(new EmptyBorder(5, 8, 5, 8));
-                return this;
-            }
-        });
-    }
-
-    private JPanel createLoginPanel() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BorderLayout(10, 0));
-        panel.setBackground(PANEL_COLOR);
-        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-
-        // Label
-        JLabel label = new JLabel("Login:");
-        label.setFont(new Font("Arial", Font.PLAIN, 13));
-        label.setForeground(TEXT_COLOR);
-        label.setPreferredSize(new Dimension(120, 25));
-
-        // Text field
-        loginField = new JTextField();
-        loginField.setFont(new Font("Arial", Font.PLAIN, 12));
-        loginField.setBackground(new Color(50, 55, 65));
-        loginField.setForeground(TEXT_COLOR);
-        loginField.setCaretColor(TEXT_COLOR);
-        loginField.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(new Color(60, 65, 75)),
-            new EmptyBorder(5, 8, 5, 8)
-        ));
-        loginField.setToolTipText("Email or username for login");
-        loginField.setText(config.getLoginString());
-        loginField.getDocument().addDocumentListener((SimpleDocumentListener) e -> config.setLoginString(loginField.getText()));
-
-        // Combo box
-        String[] loginTypes = {"Legacy", "Jagex"};
-        loginTypeCombo = new JComboBox<>(loginTypes);
-        styleCombo(loginTypeCombo);
-        loginTypeCombo.setPreferredSize(new Dimension(100, 30));
-        loginTypeCombo.setSelectedItem(config.getLoginType());
-        loginTypeCombo.addActionListener(e -> {
-            config.setLoginType((String) loginTypeCombo.getSelectedItem());
-            updateLoginHintText();
+        JCheckBox maxMemoryCheckbox = checkbox("Max Memory", "Set maximum JVM memory (-Xmx)", config.isMaxMemoryEnabled(), enabled -> {
+            config.setMaxMemoryEnabled(enabled);
+            maxMemorySpinner.setEnabled(enabled);
         });
 
-        // Layout
-        JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        leftPanel.setBackground(PANEL_COLOR);
-        leftPanel.add(label);
+        JPanel memory = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        memory.add(maxMemorySpinner);
+        memory.add(new JLabel("MB"));
+        panel.add(row(maxMemoryCheckbox, memory));
 
-        JPanel centerPanel = new JPanel(new BorderLayout(5, 0));
-        centerPanel.setBackground(PANEL_COLOR);
-        centerPanel.add(loginField, BorderLayout.CENTER);
-        centerPanel.add(loginTypeCombo, BorderLayout.EAST);
+        rsdumpField = optionalField(config.getRsDumpPath(), "Path to dump the gamepack to", config.isRsDump(), config::setRsDumpPath);
+        rsdumpCheckbox = checkbox("RS Dump Path", null, config.isRsDump(), enabled -> {
+            config.setRsDump(enabled);
+            rsdumpField.setEnabled(enabled);
+        });
+        panel.add(row(rsdumpCheckbox, rsdumpField));
 
-        panel.add(leftPanel, BorderLayout.WEST);
-        panel.add(centerPanel, BorderLayout.CENTER);
+        proxyField = optionalField(config.getProxyData(), "ip:port or ip:port:username:password", config.isProxy(), config::setProxyData);
+        proxyCheckbox = checkbox("Proxy Server", null, config.isProxy(), enabled -> {
+            config.setProxy(enabled);
+            proxyField.setEnabled(enabled);
+        });
+        panel.add(row(proxyCheckbox, proxyField));
 
-        return panel;
-    }
-
-    private JPanel createLoginHintPanel() {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(PANEL_COLOR);
-        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
-
-        loginHintLabel = new JLabel();
-        loginHintLabel.setFont(new Font("Arial", Font.ITALIC, 11));
-        loginHintLabel.setForeground(LABEL_COLOR);
-
-        // Set initial text based on current login type
-        updateLoginHintText();
-
-        panel.add(loginHintLabel, BorderLayout.WEST);
-
-        return panel;
-    }
-
-    private void updateLoginHintText() {
-        if (loginHintLabel == null) return;
-
-        String loginType = (String) loginTypeCombo.getSelectedItem();
-        if ("Legacy".equals(loginType)) {
-            loginHintLabel.setText("Format: user:pass");
-        } else if ("Jagex".equals(loginType)) {
-            loginHintLabel.setText("Format: sessionID:characterID:displayName (or path to RL credentials file)");
-        }
-    }
-
-    private JPanel createJvmArgsPanel() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BorderLayout(10, 8));
-        panel.setBackground(PANEL_COLOR);
-
-        // Title label
-        JLabel titleLabel = new JLabel("JVM Arguments:");
-        titleLabel.setFont(new Font("Arial", Font.BOLD, 13));
-        titleLabel.setForeground(TEXT_COLOR);
-
-        // Initialize list model and load from config
-        jvmArgsListModel = new DefaultListModel<>();
-        List<String> savedArgs = config.getJvmArgs();
-        for (String arg : savedArgs) {
-            jvmArgsListModel.addElement(arg);
-        }
-
-        // Create list
-        jvmArgsList = new JList<>(jvmArgsListModel);
-        jvmArgsList.setFont(new Font("Monospaced", Font.PLAIN, 11));
-        jvmArgsList.setBackground(new Color(50, 55, 65));
-        jvmArgsList.setForeground(TEXT_COLOR);
-        jvmArgsList.setSelectionBackground(new Color(70, 130, 200));
-        jvmArgsList.setSelectionForeground(Color.WHITE);
-        jvmArgsList.setBorder(new EmptyBorder(5, 5, 5, 5));
-
-        // Scroll pane for list
-        JScrollPane scrollPane = new JScrollPane(jvmArgsList);
-        scrollPane.setPreferredSize(new Dimension(0, 120));
-        scrollPane.setBorder(BorderFactory.createLineBorder(new Color(60, 65, 75)));
-        scrollPane.setBackground(new Color(50, 55, 65));
-
-        // Buttons panel
-        JPanel buttonsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
-        buttonsPanel.setBackground(PANEL_COLOR);
-
-        JButton addButton = createSmallButton("Add");
-        JButton removeButton = createSmallButton("Remove");
-        JButton resetButton = createSmallButton("Reset to Defaults");
-
-        addButton.addActionListener(e -> addJvmArg());
-        removeButton.addActionListener(e -> removeSelectedJvmArg());
+        JButton resetButton = new JButton("Reset to defaults");
         resetButton.addActionListener(e -> resetJvmArgsToDefaults());
 
-        buttonsPanel.add(addButton);
-        buttonsPanel.add(removeButton);
-        buttonsPanel.add(resetButton);
+        JPanel jvmHeader = new JPanel(new BorderLayout());
+        jvmHeader.add(new JLabel("JVM Arguments"), BorderLayout.WEST);
+        jvmHeader.add(resetButton, BorderLayout.EAST);
+        jvmHeader.setBorder(new EmptyBorder(ROW_GAP, 0, 6, 0));
+        jvmHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
+        jvmHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, jvmHeader.getPreferredSize().height));
+        panel.add(jvmHeader);
 
-        // Assemble panel
-        JPanel topPanel = new JPanel(new BorderLayout());
-        topPanel.setBackground(PANEL_COLOR);
-        topPanel.add(titleLabel, BorderLayout.WEST);
+        jvmArgsArea = new JTextArea(String.join("\n", config.getJvmArgs()), 8, 0);
+        jvmArgsArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        jvmArgsArea.setLineWrap(true);
+        jvmArgsArea.getDocument().addDocumentListener((SimpleDocumentListener) e -> saveJvmArgsToConfig());
 
-        panel.add(topPanel, BorderLayout.NORTH);
-        panel.add(scrollPane, BorderLayout.CENTER);
-        panel.add(buttonsPanel, BorderLayout.SOUTH);
+        JScrollPane scrollPane = new JScrollPane(jvmArgsArea);
+        scrollPane.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.add(scrollPane);
 
         return panel;
     }
 
-    private JButton createSmallButton(String text) {
-        JButton button = new JButton(text);
-        button.setFont(new Font("Arial", Font.PLAIN, 11));
-        button.setBackground(new Color(60, 70, 85));
-        button.setForeground(TEXT_COLOR);
-        button.setFocusPainted(false);
-        button.setBorderPainted(false);
-        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        button.setBorder(new EmptyBorder(5, 10, 5, 10));
-
-        button.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                button.setBackground(new Color(70, 130, 200));
-            }
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                button.setBackground(new Color(60, 70, 85));
-            }
-        });
-
-        return button;
+    private JPanel createTab() {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBorder(new EmptyBorder(16, 20, 6, 20));
+        return panel;
     }
 
-    private void addJvmArg() {
-        String input = JOptionPane.showInputDialog(
-                this,
-                "Enter JVM argument:",
-                "Add JVM Argument",
-                JOptionPane.PLAIN_MESSAGE
-        );
+    private JPanel row(JComponent label, JComponent field) {
+        label.setPreferredSize(new Dimension(LABEL_WIDTH, label.getPreferredSize().height));
 
-        if (input != null && !input.trim().isEmpty()) {
-            jvmArgsListModel.addElement(input.trim());
-            saveJvmArgsToConfig();
-        }
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.add(label, BorderLayout.WEST);
+        row.add(field, BorderLayout.CENTER);
+        row.setBorder(new EmptyBorder(0, 0, ROW_GAP, 0));
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        return row;
     }
 
-    private void removeSelectedJvmArg() {
-        int selectedIndex = jvmArgsList.getSelectedIndex();
-        if (selectedIndex != -1) {
-            jvmArgsListModel.remove(selectedIndex);
-            saveJvmArgsToConfig();
-        } else {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Please select an argument to remove.",
-                    "No Selection",
-                    JOptionPane.WARNING_MESSAGE
-            );
-        }
+    private JCheckBox checkbox(String text, String tooltip, boolean selected, Consumer<Boolean> onChange) {
+        JCheckBox checkbox = new JCheckBox(text, selected);
+        checkbox.setToolTipText(tooltip);
+        checkbox.addActionListener(e -> onChange.accept(checkbox.isSelected()));
+        return checkbox;
+    }
+
+    private JTextField optionalField(String text, String placeholder, boolean enabled, Consumer<String> onChange) {
+        JTextField field = new JTextField(text);
+        field.putClientProperty(PLACEHOLDER, placeholder);
+        field.setEnabled(enabled);
+        field.getDocument().addDocumentListener((SimpleDocumentListener) e -> onChange.accept(field.getText()));
+        return field;
     }
 
     private void resetJvmArgsToDefaults() {
@@ -594,113 +303,32 @@ public class LauncherSettingsPanel extends JFrame {
         );
 
         if (confirm == JOptionPane.YES_OPTION) {
-            jvmArgsListModel.clear();
-            List<String> defaults = LauncherConfig.getDefaultJvmArgs();
-            for (String arg : defaults) {
-                jvmArgsListModel.addElement(arg);
-            }
-            saveJvmArgsToConfig();
+            jvmArgsArea.setText(String.join("\n", LauncherConfig.getDefaultJvmArgs()));
         }
     }
 
     private void saveJvmArgsToConfig() {
         List<String> args = new ArrayList<>();
-        for (int i = 0; i < jvmArgsListModel.size(); i++) {
-            args.add(jvmArgsListModel.getElementAt(i));
+        for (String line : jvmArgsArea.getText().split("\n")) {
+            if (!line.trim().isEmpty()) {
+                args.add(line.trim());
+            }
         }
         config.setJvmArgs(args);
     }
 
-    private JCheckBox createStyledCheckbox(String text, String tooltip) {
-        JCheckBox checkbox = new JCheckBox(text);
-        checkbox.setFont(new Font("Arial", Font.PLAIN, 13));
-        checkbox.setForeground(TEXT_COLOR);
-        checkbox.setBackground(PANEL_COLOR);
-        checkbox.setFocusPainted(false);
-        checkbox.setToolTipText(tooltip);
-        return checkbox;
-    }
-
-    private FieldPanelComponents createFieldPanel(String labelText, String placeholder) {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BorderLayout(10, 0));
-        panel.setBackground(PANEL_COLOR);
-        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-
-        JCheckBox checkbox = new JCheckBox();
-        checkbox.setBackground(PANEL_COLOR);
-        checkbox.setFocusPainted(false);
-
-        JTextField textField = new JTextField();
-        textField.setFont(new Font("Arial", Font.PLAIN, 12));
-        textField.setBackground(new Color(50, 55, 65));
-        textField.setForeground(TEXT_COLOR);
-        textField.setCaretColor(TEXT_COLOR);
-        textField.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(new Color(60, 65, 75)),
-            new EmptyBorder(5, 8, 5, 8)
-        ));
-        textField.setEnabled(false);
-        textField.setToolTipText(placeholder);
-
-        checkbox.addActionListener(e -> textField.setEnabled(checkbox.isSelected()));
-
-        JLabel label = new JLabel(labelText);
-        label.setFont(new Font("Arial", Font.PLAIN, 13));
-        label.setForeground(TEXT_COLOR);
-        label.setPreferredSize(new Dimension(120, 25));
-
-        JPanel labelPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        labelPanel.setBackground(PANEL_COLOR);
-        labelPanel.add(checkbox);
-        labelPanel.add(Box.createHorizontalStrut(5));
-        labelPanel.add(label);
-
-        panel.add(labelPanel, BorderLayout.WEST);
-        panel.add(textField, BorderLayout.CENTER);
-
-        return new FieldPanelComponents(panel, checkbox, textField);
-    }
-
-    private static class FieldPanelComponents {
-        JPanel panel;
-        JCheckBox checkbox;
-        JTextField textField;
-
-        FieldPanelComponents(JPanel panel, JCheckBox checkbox, JTextField textField) {
-            this.panel = panel;
-            this.checkbox = checkbox;
-            this.textField = textField;
-        }
-    }
-
     private JPanel createButtonPanel() {
-        JPanel panel = new JPanel();
-        panel.setBackground(BACKGROUND_COLOR);
-        panel.setBorder(new EmptyBorder(15, 20, 20, 20));
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(new EmptyBorder(12, 20, 20, 20));
 
         JButton launchButton = new JButton("Launch");
-        launchButton.setFont(new Font("Arial", Font.BOLD, 16));
-        launchButton.setPreferredSize(new Dimension(150, 40));
-        launchButton.setBackground(BUTTON_COLOR);
-        launchButton.setForeground(Color.WHITE);
-        launchButton.setFocusPainted(false);
-        launchButton.setBorderPainted(false);
+        launchButton.setFont(launchButton.getFont().deriveFont(Font.BOLD, 15f));
+        launchButton.setPreferredSize(new Dimension(0, 40));
         launchButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-
-        launchButton.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                launchButton.setBackground(BUTTON_HOVER_COLOR);
-            }
-
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                launchButton.setBackground(BUTTON_COLOR);
-            }
-        });
-
         launchButton.addActionListener(e -> onLaunch());
+        getRootPane().setDefaultButton(launchButton);
 
-        panel.add(launchButton);
+        panel.add(launchButton, BorderLayout.CENTER);
 
         return panel;
     }
@@ -745,12 +373,7 @@ public class LauncherSettingsPanel extends JFrame {
         }
 
         if (!loginField.getText().trim().isEmpty()) {
-            String loginType = (String) loginTypeCombo.getSelectedItem();
-            if ("Legacy".equals(loginType)) {
-                args.add("--legacyLogin");
-            } else if ("Jagex".equals(loginType)) {
-                args.add("--jagexLogin");
-            }
+            args.add("--jagexLogin");
             args.add(loginField.getText().trim());
         }
 

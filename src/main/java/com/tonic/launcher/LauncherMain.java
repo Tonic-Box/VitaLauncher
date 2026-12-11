@@ -1,5 +1,7 @@
 package com.tonic.launcher;
 
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLaf;
 import com.tonic.launcher.ui.LauncherSettingsPanel;
 import com.tonic.launcher.ui.SplashScreen;
 import com.tonic.launcher.util.*;
@@ -10,6 +12,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 public class LauncherMain {
     public static final Path VITA_DIR = Path.of(System.getProperty("user.home"), ".runelite", "vitalite");
@@ -20,6 +23,8 @@ public class LauncherMain {
     private static SplashScreen splash;
 
     public static void main(String[] args) {
+        FlatLaf.setGlobalExtraDefaults(Map.of("@background", "#1E232D", "@accentColor", "#4682C8"));
+        FlatDarkLaf.setup();
         List<String> releases = releases();
         SwingUtilities.invokeLater(() -> {
             LauncherSettingsPanel settingsPanel = new LauncherSettingsPanel(releases);
@@ -90,7 +95,7 @@ public class LauncherMain {
             splash.setProgress(100, 100, "Launch complete!");
             try {
                 Thread.sleep(500);
-            } catch (InterruptedException e) {
+            } catch (InterruptedException ignored) {
             }
             System.exit(0);
         });

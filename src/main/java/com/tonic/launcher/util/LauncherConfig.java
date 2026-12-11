@@ -123,16 +123,6 @@ public class LauncherConfig
         config.setProperty("loginString", loginString);
     }
 
-    public String getLoginType()
-    {
-        return config.getStringOrDefault("loginType", "Legacy");
-    }
-
-    public void setLoginType(String loginType)
-    {
-        config.setProperty("loginType", loginType);
-    }
-
     public boolean isMaxMemoryEnabled()
     {
         return config.getBooleanOrDefault("maxMemoryEnabled", false);
