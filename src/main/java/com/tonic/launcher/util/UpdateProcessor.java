@@ -2,8 +2,6 @@ package com.tonic.launcher.util;
 
 import com.tonic.launcher.LauncherMain;
 import com.tonic.launcher.ui.SplashScreen;
-
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -20,51 +18,29 @@ import java.util.zip.ZipFile;
 
 public class UpdateProcessor
 {
-    public static boolean process(SplashScreen splash) throws Exception
+    public static void process(SplashScreen splash, String tag) throws Exception
     {
-        Update response = Update.checkForUpdates();
-        if(response == Update.NO_UPDATE)
+        if(tag.equals(Versioning.getVitaLiteVersion()) && Files.exists(LauncherMain.VITA_DIR.resolve("VitaLite.jar")))
         {
-            if(splash != null) {
-                splash.setProgress(100, 70, "VitaLite is up to date");
-            }
-            return true;
+            splash.setProgress(100, 70, "VitaLite " + tag + " is installed");
+            return;
         }
 
-        if(response == Update.UPDATE_WAITING)
-        {
-            splash.setProgress(0, 40, "An update is required but not yet available. Falling back to previous version.");
-            String liveVita = Versioning.getLiveVitaLiteVersion();
-            String current = Versioning.getVitaLiteVersion();
-            if(!liveVita.equals(current)) {
-                downloadLatestVitaLite(splash);
-                writeVersion();
-            }
-            return false;
-        }
-
-        if(splash != null) {
-            splash.setProgress(0, 40, "Downloading VitaLite " + Versioning.getLiveVitaLiteVersion() + "...");
-        }
-        downloadLatestVitaLite(splash);
-        writeVersion();
-
-        if(splash != null) {
-            splash.setProgress(100, 70, "VitaLite updated successfully!");
-        }
-        return true;
+        splash.setProgress(0, 40, "Downloading VitaLite " + tag + "...");
+        download(splash, tag);
+        writeVersion(tag);
+        splash.setProgress(100, 70, "VitaLite " + tag + " installed");
     }
 
-    private static void writeVersion() throws IOException {
+    private static void writeVersion(String tag) throws IOException {
         Path filePath = Path.of(LauncherMain.VITA_DIR.toString(), "version.txt");
         Files.createDirectories(filePath.getParent());
-        Files.writeString(filePath, Versioning.getLiveVitaLiteVersion(), StandardCharsets.UTF_8,
+        Files.writeString(filePath, tag, StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE,
                 StandardOpenOption.TRUNCATE_EXISTING);
     }
 
-    private static void downloadLatestVitaLite(SplashScreen splash) throws Exception {
-        String tag = Versioning.getLiveVitaLiteVersion();
+    private static void download(SplashScreen splash, String tag) throws Exception {
         String zipFileName = "VitaLite-" + tag + ".zip";
         String downloadUrl = String.format(
                 "https://github.com/Tonic-Box/VitaLite/releases/download/%s/%s",

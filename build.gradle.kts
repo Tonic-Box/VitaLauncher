@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.tonic.launcher"
-version = "2.6"
+version = "3.0"
 
 repositories {
     mavenCentral()

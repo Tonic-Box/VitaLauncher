@@ -15,7 +15,7 @@ import javax.swing.SpinnerNumberModel;
 
 public class LauncherSettingsPanel extends JFrame {
     private static final int WIDTH = 500;
-    private static final int HEIGHT = 650;
+    private static final int HEIGHT = 695;
 
     private static final Color BACKGROUND_COLOR = new Color(30, 35, 45);
     private static final Color PANEL_COLOR = new Color(40, 45, 55);
@@ -38,8 +38,10 @@ public class LauncherSettingsPanel extends JFrame {
     private JTextField proxyField;
     private JTextField loginField;
 
-    // Combo box
+    // Combo boxes
     private JComboBox<String> loginTypeCombo;
+    private JComboBox<String> versionCombo;
+    private final List<String> releases;
 
     // Memory settings
     private JCheckBox maxMemoryCheckbox;
@@ -57,7 +59,8 @@ public class LauncherSettingsPanel extends JFrame {
 
     private Point initialClick;
 
-    public LauncherSettingsPanel() {
+    public LauncherSettingsPanel(List<String> releases) {
+        this.releases = releases;
         setTitle("VitaLite Launcher");
         setSize(WIDTH, HEIGHT);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -284,6 +287,8 @@ public class LauncherSettingsPanel extends JFrame {
         JPanel topSection = new JPanel();
         topSection.setLayout(new BoxLayout(topSection, BoxLayout.Y_AXIS));
         topSection.setBackground(PANEL_COLOR);
+        topSection.add(createVersionPanel());
+        topSection.add(Box.createVerticalStrut(15));
         topSection.add(booleanOptionsPanel);
         topSection.add(Box.createVerticalStrut(15));
         topSection.add(memoryPanel);
@@ -351,6 +356,43 @@ public class LauncherSettingsPanel extends JFrame {
         return panel;
     }
 
+    private JPanel createVersionPanel() {
+        JPanel panel = new JPanel(new BorderLayout(10, 0));
+        panel.setBackground(PANEL_COLOR);
+        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+
+        JLabel label = new JLabel("Version:");
+        label.setFont(new Font("Arial", Font.PLAIN, 13));
+        label.setForeground(TEXT_COLOR);
+        label.setPreferredSize(new Dimension(120, 25));
+
+        versionCombo = new JComboBox<>(releases.toArray(new String[0]));
+        styleCombo(versionCombo);
+        versionCombo.setToolTipText("VitaLite release to launch, newest first");
+
+        panel.add(label, BorderLayout.WEST);
+        panel.add(versionCombo, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private void styleCombo(JComboBox<String> combo) {
+        combo.setFont(new Font("Arial", Font.PLAIN, 12));
+        combo.setBackground(new Color(50, 55, 65));
+        combo.setForeground(TEXT_COLOR);
+        combo.setFocusable(false);
+        combo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                setBackground(isSelected ? new Color(70, 130, 200) : new Color(50, 55, 65));
+                setForeground(TEXT_COLOR);
+                setBorder(new EmptyBorder(5, 8, 5, 8));
+                return this;
+            }
+        });
+    }
+
     private JPanel createLoginPanel() {
         JPanel panel = new JPanel();
         panel.setLayout(new BorderLayout(10, 0));
@@ -380,27 +422,12 @@ public class LauncherSettingsPanel extends JFrame {
         // Combo box
         String[] loginTypes = {"Legacy", "Jagex"};
         loginTypeCombo = new JComboBox<>(loginTypes);
-        loginTypeCombo.setFont(new Font("Arial", Font.PLAIN, 12));
-        loginTypeCombo.setBackground(new Color(50, 55, 65));
-        loginTypeCombo.setForeground(TEXT_COLOR);
-        loginTypeCombo.setFocusable(false);
+        styleCombo(loginTypeCombo);
         loginTypeCombo.setPreferredSize(new Dimension(100, 30));
         loginTypeCombo.setSelectedItem(config.getLoginType());
         loginTypeCombo.addActionListener(e -> {
             config.setLoginType((String) loginTypeCombo.getSelectedItem());
             updateLoginHintText();
-        });
-
-        // Combo box styling
-        loginTypeCombo.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                setBackground(isSelected ? new Color(70, 130, 200) : new Color(50, 55, 65));
-                setForeground(TEXT_COLOR);
-                setBorder(new EmptyBorder(5, 8, 5, 8));
-                return this;
-            }
         });
 
         // Layout
@@ -682,7 +709,7 @@ public class LauncherSettingsPanel extends JFrame {
         List<String> args = buildCliArguments();
 
         if (launchCallback != null) {
-            launchCallback.onLaunch(args);
+            launchCallback.onLaunch((String) versionCombo.getSelectedItem(), args);
         }
 
         dispose();
@@ -736,7 +763,7 @@ public class LauncherSettingsPanel extends JFrame {
 
     @FunctionalInterface
     public interface LaunchCallback {
-        void onLaunch(List<String> args);
+        void onLaunch(String version, List<String> args);
     }
 
     interface SimpleDocumentListener extends DocumentListener {

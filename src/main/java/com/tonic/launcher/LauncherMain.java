@@ -20,26 +20,37 @@ public class LauncherMain {
     private static SplashScreen splash;
 
     public static void main(String[] args) {
+        List<String> releases = releases();
         SwingUtilities.invokeLater(() -> {
-            LauncherSettingsPanel settingsPanel = new LauncherSettingsPanel();
+            LauncherSettingsPanel settingsPanel = new LauncherSettingsPanel(releases);
             setFrameIcon(settingsPanel);
 
-            settingsPanel.setLaunchCallback(cliArgs -> {
-                System.out.println("Launching with arguments: " + String.join(" ", cliArgs));
-                startLaunchSequence(cliArgs);
+            settingsPanel.setLaunchCallback((version, cliArgs) -> {
+                System.out.println("Launching VitaLite " + version + " with arguments: " + String.join(" ", cliArgs));
+                startLaunchSequence(version, cliArgs);
             });
 
             settingsPanel.setVisible(true);
         });
     }
 
-    private static void startLaunchSequence(List<String> cliArgs) {
+    private static List<String> releases() {
+        try {
+            return Versioning.getLatestReleases();
+        } catch (IOException e) {
+            e.printStackTrace();
+            String installed = Versioning.getVitaLiteVersion();
+            return installed.equals("0.0.0") ? List.of() : List.of(installed);
+        }
+    }
+
+    private static void startLaunchSequence(String version, List<String> cliArgs) {
         SwingUtilities.invokeLater(() -> {
             splash = new SplashScreen();
             splash.setVisible(true);
             new Thread(() -> {
                 try {
-                    performLoadingSequence(cliArgs);
+                    performLoadingSequence(version, cliArgs);
                 } catch (Exception e) {
                     e.printStackTrace();
                     splash.setError("An error occurred: " + e.getMessage());
@@ -48,17 +59,19 @@ public class LauncherMain {
         });
     }
 
-    private static void performLoadingSequence(List<String> cliArgs) throws Exception {
+    private static void performLoadingSequence(String version, List<String> cliArgs) throws Exception {
+        if (version == null) {
+            throw new IOException("Could not fetch VitaLite releases");
+        }
+
         // JDK: 0-40% overall
         JDKManager.ensureJDK(splash);
 
         // Updates: 40-70% overall
         splash.setProgress(0, 40, "Checking for updates...");
-        if(!UpdateProcessor.process(splash))
-        {
-            cliArgs.add("--targetBootstrap");
-            cliArgs.add(Versioning.getLiveVitaLiteVersion().split("_")[0]);
-        }
+        UpdateProcessor.process(splash, version);
+        cliArgs.add("--targetBootstrap");
+        cliArgs.add(version.split("_")[0]);
 
         // Launching: 70-99% overall (stay at 99% until callback confirms launch)
         splash.setProgress(100, 99, "Launching VitaLite...");
